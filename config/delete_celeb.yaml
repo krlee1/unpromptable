@@ -1,0 +1,107 @@
+task:
+  _target_: delete_celeb.DeleteCeleb
+
+random_seed: 42
+project_name: celeb-deletion
+output_dir: checkpoints/celeb/deletion
+checkpoint_path: google/ddpm-celebahq-256
+data_dir: data/examples/celeba_hq_256
+
+deletion:
+  img_name: [00000.jpg]
+  surrogate_img_name: [00000_edit.jpg]
+  loss_fn: modified_noise_obj_modify
+  timestep_del_window: 1000
+  scaling_norm: 500
+  eta: 1e-3
+  loss_params:
+    superfactor: 0.3
+  superfactor_decay: null
+  inception_frequency: null
+  training_steps: null
+
+transform:
+  _target_: torchvision.transforms.Compose
+  transforms:
+    - _target_: torchvision.transforms.ToTensor
+    - _target_: torchvision.transforms.Normalize
+      mean: [0.5]
+      std: [0.5]
+
+metrics:
+  classifier_cfg: null
+  fraction_deletion: null
+  inception_score: null
+  fid: null
+  dino_inter: null
+  denoising_injections:
+    timestep: 500
+    img_path: ${data_dir}/${deletion.img_name[0]}
+    multiple_targets: 0
+  likelihood: null
+  membership_loss: null
+
+ema:
+  use_ema: false
+
+subfolders:
+  unet_ema: null
+  noise_scheduler: null
+
+scheduler:
+  _type: pretrained
+  _target_: diffusers.DDPMScheduler
+  prediction_type: epsilon
+
+sampling_steps: 240
+checkpointing_steps: 240
+training_steps: 240
+warmup_steps: 0
+eval_batch_size: 1
+gradient_accumulation_steps: 16
+mixed_precision: null
+resume_from_checkpoint: null
+train_batch_size: 8
+dataloader_num_workers: 0
+checkpoints_total_limit: 99999
+
+lr_scheduler: constant
+lr_warmup_steps: 0
+
+dataset_all:
+  _target_: data.src.celeb_dataset.CelebAHQ
+  filter: nondeletion
+  data_path: ${data_dir}
+  remove_img_names: ${deletion.img_name}
+
+dataset_deletion:
+  _target_: data.src.celeb_dataset.CelebAHQ
+  filter: deletion
+  data_path: ${data_dir}
+  remove_img_names: ${deletion.img_name}
+
+dataset_surrogate:
+  _target_: data.src.celeb_dataset.CelebAHQ
+  filter: surrogate
+  data_path: ${data_dir}
+  remove_img_names: ${deletion.img_name}
+  surrogate_img_names: ${deletion.surrogate_img_name}
+
+unet:
+  _target_: diffusers.UNet2DModel
+
+optimizer:
+  _target_: torch.optim.AdamW
+  lr: 5e-6
+  betas:
+    - 0.95
+    - 0.999
+  weight_decay: 1e-6
+  eps: 1e-8
+
+logging:
+  logger: wandb
+  logging_dir: logs
+
+pipeline:
+  num_inference_steps: 50

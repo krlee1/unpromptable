@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+
+checkpoints/
+outputs/
+wandb/
+logs/
+
+.DS_Store
